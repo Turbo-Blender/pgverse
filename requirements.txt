@@ -1,6 +1,9 @@
 # Okno aplikacji
 PySide6>=6.6
 
+# Graf wiedzy (Neo4j community, lokalnie w Dockerze)
+neo4j>=5.26
+
 # Dane, wykresy, obrazy
 numpy>=1.26
 pandas>=2.2

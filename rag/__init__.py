@@ -1,0 +1,1 @@
+"""Lokalne embeddingi obrazów CLIP."""
