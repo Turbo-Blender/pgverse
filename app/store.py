@@ -189,11 +189,13 @@ def search(query: str, limit: int = 5) -> list[dict]:
             LIMIT $limit
             """,
             q=lucene,
-            limit=limit,
+            limit=max(limit * 8, limit),
         )
     except Neo4jError:
         return []
-    return rows
+    from rag.rerank import rerank
+
+    return rerank(query, rows, limit)
 
 
 def clear() -> None:

@@ -2,8 +2,8 @@
 
 # PGVerse
 
-**Lokalny korepetytor dla kierunku Automatyka, Cybernetyka i Robotyka.**
-Desktopowa aplikacja RAG z własnym pipeline’em OCR dla PDF-ów naukowych, analizatorem schematów elektrycznych i odczytem wykresów do wzorów symbolicznych — wszystko działa na jednym komputerze, bez chmury, bez kont i bez kluczy API.
+**Lokalna baza wiedzy z dowolnego PDF-a.**
+Wgrywasz dokument, aplikacja rozkłada go na tekst, wzory, tabele i rysunki, a potem pozwala pytać o własny materiał. Do tego analizator schematów elektrycznych i odczyt wykresów do wzorów symbolicznych. Wszystko działa na jednym komputerze, bez chmury, bez kont i bez kluczy API.
 
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![PySide6](https://img.shields.io/badge/UI-PySide6%2FQt6-41CD52?logo=qt&logoColor=white)](https://doc.qt.io/qtforpython-6/)
@@ -25,6 +25,7 @@ Desktopowa aplikacja RAG z własnym pipeline’em OCR dla PDF-ów naukowych, ana
 - [Co ten projekt pokazuje w CV](#co-ten-projekt-pokazuje-w-cv)
 - [Główne funkcjonalności](#główne-funkcjonalności)
 - [Dokumentacja modułów](#dokumentacja-modułów)
+- [Wyniki analizy schematów](#wyniki-analizy-schematów)
 - [Architektura systemu](#architektura-systemu)
 - [Stos technologiczny](#stos-technologiczny)
 - [Decyzje projektowe — chmura → lokalnie](#decyzje-projektowe--chmura--lokalnie)
@@ -38,18 +39,18 @@ Desktopowa aplikacja RAG z własnym pipeline’em OCR dla PDF-ów naukowych, ana
 
 ## O projekcie
 
-PGVerse powstał jako **osobisty asystent do nauki przedmiotów technicznych** — automatyki, mikrokontrolerów, architektury systemów komputerowych i sterowania analogowego. W trakcie rozwoju rozrósł się w **pełny system RAG + computer vision**, który:
+PGVerse to **uniwersalna, lokalna baza wiedzy**. Nie jest przywiązana do jednego przedmiotu ani kierunku: każdy, kto wgra PDF (skrypt, notatkę, artykuł, instrukcję), dostaje przeszukiwalny graf tego dokumentu. Na tym fundamencie stoi pełny system RAG i computer vision, który:
 
-- indeksuje własne materiały użytkownika w **lokalnym grafie wiedzy Neo4j**,
-- rozkłada skanowane skrypty i książki na wyszukiwalne wzory, tabele, figury i tekst,
+- indeksuje wgrane materiały w **lokalnym grafie wiedzy Neo4j**,
+- rozkłada PDF na wyszukiwalne wzory, tabele, figury i tekst,
 - zamienia zdjęcia schematów elektrycznych na gotowy kod **CircuiTikZ / TikZ**,
-- odczytuje wykresy z książek i dopasowuje do nich **symboliczne wzory matematyczne**.
+- odczytuje wykresy i dopasowuje do nich **symboliczne wzory matematyczne**.
 
 Całość działa offline: embeddingi liczy lokalny CLIP ViT-L/14, cała pamięć aplikacji żyje w jednym kontenerze Neo4j obok okna, odpowiedzi składają się z **weryfikowalnych cytatów** z materiałów użytkownika, a nie z wygenerowanego tekstu LLM.
 
 ## Co ten projekt pokazuje w CV
 
-- **Projektowanie i wdrożenie systemu RAG od zera** — graf wiedzy w Neo4j, fulltext Lucene i wektorowy indeks z cosine similarity, bez zewnętrznych usług typu Pinecone, Cohere czy OpenAI.
+- **Projektowanie i wdrożenie systemu RAG od zera** — graf wiedzy w Neo4j, fulltext Lucene, wektorowy indeks z cosine similarity i lokalny cross-encoder do rerankingu.
 - **Computer vision na realnym problemie** — segmentacja stron PDF, detekcja obiektów (YOLO), detekcja połączeń, OCR wielosilnikowy, rozpoznawanie pisma odręcznego.
 - **Łączenie ML klasycznego i uczenia głębokiego** — od algorytmów OpenCV (kontury, skeletonizacja, Hough) po modele transformerowe (CLIP, Tesseract LSTM) i grafowe sieci neuronowe (message passing na drzewach wzorów).
 - **Myślenie produktowe** — świadoma wymiana usług chmurowych na lokalne odpowiedniki, decyzja o cytatach zamiast generowanych odpowiedzi, czysta separacja warstw aplikacji.
@@ -60,7 +61,7 @@ Całość działa offline: embeddingi liczy lokalny CLIP ViT-L/14, cała pamię�
 
 | Funkcjonalność | Opis |
 |---|---|
-| **Lokalny czat z własną biblioteką** | Pytanie zamienia się w zapytanie fulltext do grafu Neo4j; odpowiedź to zestaw cytatów ze wskazaniem źródła. Brak halucynacji — tylko realne fragmenty materiałów. |
+| **Lokalny czat z własną biblioteką** | Pytanie idzie do fulltext w Neo4j, a lokalny cross-encoder układa trafienia od najbardziej trafnych. Odpowiedź to cytaty ze źródłem. |
 | **Wyszukiwanie semantyczne obrazów** | Każdy obraz (figura, schemat, wykres, wzór) ma embedding CLIP; podobne obrazy znajduje wbudowany indeks wektorowy Neo4j z metryką cosine similarity. |
 | **Embeddingi wzorów matematycznych** | Autorski embedding łączący strukturę wzoru (parsowanie LaTeX → graf AST → message passing w PyTorch) z wektorem tekstowym CLIP. Pozwala odróżnić `a/(b+c)` od `a/b + c`. |
 | **OCR skryptów naukowych** | Pipeline segmentuje stronę PDF na wzory / tabele / figury / tekst i puszcza każdy obszar przez dedykowany silnik (Tesseract z paczką polską + EasyOCR + PaddleOCR + EAST). Wzory są rozpoznawane do LaTeX. |
@@ -70,6 +71,20 @@ Całość działa offline: embeddingi liczy lokalny CLIP ViT-L/14, cała pamię�
 | **Praca w tle** | Długie operacje (OCR całej książki, analiza schematu) idą w osobne wątki Qt; UI się nie blokuje, pasek postępu działa w czasie rzeczywistym. |
 | **Zero zależności chmurowych** | Brak kont, brak kluczy API, brak internetu. Model CLIP, OCR, YOLO i baza żyją na dysku użytkownika. |
 | **Konteneryzacja** | Jedno polecenie `docker compose up` stawia graf Neo4j, okno aplikacji i opcjonalny obraz GPU dla OCR. |
+
+## Wyniki analizy schematów
+
+Zdjęcie obwodu przechodzi przez detekcję bloków, odczyt etykiet i rekonstrukcję połączeń. Kolorowe ramki i linie to wynik modelu, nie ręczna adnotacja.
+
+| Detekcja elementów | Odczyt etykiet (ramka i pewność) |
+|---|---|
+| ![Wykryte bloki schematu](docs/images/bloki.png) | ![Wykryty tekst na schemacie](docs/images/etykiety.png) |
+
+| Szkielet linii | Zrekonstruowane połączenia |
+|---|---|
+| ![Szkielet połączeń](docs/images/szkielet.png) | ![Połączenia i bloki](docs/images/polaczenia.png) |
+
+Na ostatnim obrazie widać cały efekt: każdy element ma ramkę i etykietę (R1, Q1, C1, VAC), a kolory rozróżniają osobne sieci połączeń.
 
 ## Dokumentacja modułów
 
@@ -108,6 +123,7 @@ flowchart LR
 | Interfejs | **PySide6 / Qt 6** — natywne okno desktopowe z zadaniami w tle (`QThread`) |
 | Baza wiedzy | **Neo4j 5.26 Community** — graf `:Document` / `:Visual` / `:Folder`, fulltext Lucene, indeks wektorowy z cosine similarity |
 | Embeddingi | **CLIP ViT-L/14** (768 wymiarów) dla obrazu i tekstu, autorski embedding wzorów (SymPy + GNN w PyTorch) |
+| Reranking | **cross-encoder mMiniLM** (mMARCO, wielojęzyczny) — lokalnie, na CPU albo GPU |
 | OCR | **Tesseract** (`pol.traineddata`) + **EasyOCR** + **PaddleOCR** + **EAST** text detector + dedykowany OCR LaTeX |
 | Detekcja obiektów | **Ultralytics YOLO** z autorskimi wagami pod pismo odręczne |
 | Computer vision | OpenCV, scikit-image (binaryzacja, deskew, skeletonizacja, kontury) |
@@ -120,9 +136,9 @@ flowchart LR
 | Element | Rozwiązanie chmurowe | Wybór w PGVerse |
 |---|---|---|
 | Baza wiedzy | Pinecone / Weaviate / Qdrant jako usługa | **Neo4j lokalnie w kontenerze** — fulltext i wektorowy indeks w jednym silniku |
-| Embeddingi | Cohere Embed / OpenAI Embeddings (API) | **CLIP ViT-L/14 lokalnie** — ten sam wymiar dla obrazu i tekstu |
-| Rerank | Cohere Rerank | **Cosine similarity Neo4j** (wektory) + score fulltext (tekst) |
-| Model językowy | OpenAI / Anthropic / Hugging Face API | **Odpowiedź z cytatów** — brak generatora, brak halucynacji |
+| Embeddingi | zewnętrzne API embeddingów | **CLIP ViT-L/14 lokalnie** — ten sam wymiar dla obrazu i tekstu |
+| Reranking | zewnętrzny reranker w chmurze | **lokalny cross-encoder** (mMARCO mMiniLM) na trafieniach z fulltext |
+| Model językowy | zdalny model językowy | **odpowiedź z cytatów** — brak generatora, brak halucynacji |
 | Materiały | Google Drive / Dropbox | **Dowolny katalog lokalny** + gotowy korpus w repo |
 | Konfiguracja sekretów | Klucze API w `.env` | **Brak kluczy** — plik `.env` opisuje tylko lokalny deployment |
 
@@ -185,6 +201,7 @@ Cała konfiguracja przez plik `.env` (szablon: `.env.example`). Najważniejsze z
 | `NEO4J_USER` / `NEO4J_PASSWORD` | konto lokalnej bazy |
 | `PGVERSE_DATA` | katalog plików roboczych (PDF, wyniki OCR) |
 | `CLIP_MODEL_NAME` | model CLIP do embeddingów (domyślnie ViT-L/14) |
+| `RERANK_MODEL_NAME` | lokalny cross-encoder do rerankingu tekstu |
 | `MODEL_NAME` / `MAX_TOKENS` | opcjonalny lokalny LLM (wariant rozszerzony) |
 | `SCHEMATICS_MODEL_PATH` | wagi detektora dla schematów |
 | `SCHEMATICS_RESULTS_DIR` / `CHARTS_RESULTS_DIR` | katalogi wyników analizy |
@@ -201,8 +218,9 @@ pgverse/
 │   └── __main__.py                python -m app
 ├── rag/
 │   ├── embeddings.py              CLIPEmbedder (singleton ViT-L/14)
-│   └── formulas.py                embed_formula (SymPy graf + CLIP fuzja)
-├── corpus/                        gotowe materiały przedmiotów (teksty + detekcje OCR)
+│   ├── formulas.py                embed_formula (SymPy graf + CLIP fuzja)
+│   └── rerank.py                  lokalny cross-encoder (mMARCO)
+├── corpus/                        lokalne PDF-y użytkownika (poza gitem)
 ├── data/                          bufor PDF + wyniki OCR/schematów (graf jest w Neo4j)
 ├── research/
 │   ├── ocr/

@@ -10,7 +10,8 @@ Retrieval-Augmented Generation w klasycznej postaci opiera się na dwóch filara
 
 ### 1. Dwupoziomowe wyszukiwanie
 
-- **Fulltext** na węzłach z treścią — Lucene z tokenizacją obsługującą polskie diakrytyki, ranking po score.
+- **Fulltext** na węzłach z treścią — Lucene z tokenizacją obsługującą polskie diakrytyki, szeroki zbiór kandydatów.
+- **Reranking lokalnym cross-encoderem** — model `mmarco-mMiniLMv2` (wielojęzyczny, w tym polski) ocenia parę pytanie–fragment i układa kandydatów od najbardziej trafnych. Działa na CPU albo GPU, bez zewnętrznego API.
 - **Wektorowe** na węzłach wizualnych (obrazy, wzory) — natywny indeks wektorowy Neo4j, 768 wymiarów, metryka **cosine similarity** wbudowana w silnik (zapytanie `db.index.vector.queryNodes` zwraca `top-k` w jednym wywołaniu, bez pętli po stronie Pythona).
 - Oba kanały zwracają wynik z metadanymi (ścieżka źródła, folder, typ), więc odpowiedź zawsze da się zweryfikować w materiale źródłowym — nie ma halucynacji, bo nie ma generatora.
 

@@ -30,7 +30,6 @@ pix2tex==0.1.4
 paddleocr==2.10.0
 paddlepaddle==3.0.0
 bert-score==0.3.13
-# Cohere usunięte — projekt używa lokalnego CLIPEmbedder.
 evaluate==0.4.3
 pysr==1.5.8
 onnxruntime==1.22.0

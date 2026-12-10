@@ -126,6 +126,10 @@ cython_debug/
 data/*.sqlite
 data/*.sqlite-*
 
+# materiały użytkownika (korpus PDF i wyniki OCR) — nie wchodzą do gita
+corpus/
+research/ocr/baza/
+
 #dataset
 schematics/block_detector/dataset
 
@@ -137,6 +141,9 @@ schematics/main_results/*
 *.png
 *.jpg
 *.jpeg
+!docs/images/*.png
+!docs/images/*.jpg
+!docs/images/*.jpeg
 *.json
 !charts/charts_examples/*
 charts/outputs/*

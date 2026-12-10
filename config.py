@@ -48,3 +48,8 @@ PGVERSE_DATA = _get("PGVERSE_DATA", "")
 NEO4J_URI = _get("NEO4J_URI", "bolt://localhost:7687")
 NEO4J_USER = _get("NEO4J_USER", "neo4j")
 NEO4J_PASSWORD = _get("NEO4J_PASSWORD", "pgverse-local")
+
+RERANK_MODEL_NAME = _get(
+    "RERANK_MODEL_NAME",
+    "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+)
