@@ -1,0 +1,17 @@
+.git
+.venv
+venv
+__pycache__
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.mypy_cache
+.idea
+.vscode
+*.md
+!README.md
+docs/site
+site
+.env
+*.log
+agent-transcripts

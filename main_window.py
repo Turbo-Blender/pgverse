@@ -78,12 +78,12 @@ class SchemasWindow(tk.Tk):
                 return
             
             try:
-                # Utwórz folder wyników
-                results_folder = "schematy_results"
-                
+                # Utwórz folder wyników (ścieżki z .env)
+                results_folder = ev.SCHEMATICS_RESULTS_DIR
+
                 # Inicjalizuj analyzer z odpowiednimi parametrami
                 analyzer = SchematicAnalyzer(
-                    model_path=os.path.join("..", "..", "schematics", "block_detector", "models", "handwritten.pt"),
+                    model_path=ev.SCHEMATICS_MODEL_PATH,
                     results_folder=results_folder,
                     preprocess_enabled=True,
                     text_detection_enabled=True
@@ -121,8 +121,8 @@ class SchemasWindow(tk.Tk):
                 return
             
             try:
-                # Utwórz folder wyników
-                results_folder = "wykresy_results"
+                # Utwórz folder wyników (ścieżka z .env)
+                results_folder = ev.CHARTS_RESULTS_DIR
                 os.makedirs(results_folder, exist_ok=True)
                 
                 # Inicjalizuj analyzer

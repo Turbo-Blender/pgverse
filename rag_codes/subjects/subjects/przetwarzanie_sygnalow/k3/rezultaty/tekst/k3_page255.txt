@@ -1,3 +1,0 @@
-<image/wzory/k3_page255_formula1.png>
-
-<image/figury/k3_page255_figure1.png>

@@ -197,7 +197,9 @@ def wykryj_obszary_tekstu_east(obraz, min_confidence=0.5):
         Lista regionów (x, y, w, h)
     """
     # Sprawdzamy, czy model EAST jest dostępny
-    model_path = os.path.join(PROJEKT_DIR, "frozen_east_text_detection.pb")
+    # Ścieżka EAST: ENV ma pierwszeństwo, w razie braku bierzemy plik w PROJEKT_DIR
+    _east_env = os.environ.get("EAST_MODEL_PATH")
+    model_path = _east_env if _east_env else os.path.join(PROJEKT_DIR, "frozen_east_text_detection.pb")
     if not os.path.exists(model_path):
         print(f"Brak modelu EAST w ścieżce {model_path}")
         return []

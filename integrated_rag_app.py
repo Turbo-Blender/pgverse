@@ -12,10 +12,9 @@ import requests
 from io import BytesIO
 import logging
 from typing import List, Dict, Any, Optional
-import cohere
 from neo4j import GraphDatabase
 from dotenv import load_dotenv
-from rag_codes.rag_functions.embeddings import CohereEmbedder
+from rag_codes.rag_functions.embeddings import CLIPEmbedder
 
 # Import your existing modules
 import enviromental_variables as ev
@@ -39,10 +38,10 @@ class SemanticSearchEngine:
     def __init__(self):
         """Inicjalizacja silnika wyszukiwania semantycznego"""
         load_dotenv()
-        
-        # Konfiguracja Cohere
-        self.cohere_client = cohere.Client(os.getenv('COHERE_API_KEY'))
-        
+
+        # Lokalny embedder zamiast Cohere API
+        self.embedder = CLIPEmbedder.get_instance()
+
         # Konfiguracja Neo4j
         self.neo4j_driver = GraphDatabase.driver(
             os.getenv('NEO4J_URI'),
@@ -52,10 +51,11 @@ class SemanticSearchEngine:
         logger.info("SemanticSearchEngine zainicjalizowany pomyślnie")
 
     def generate_query_embedding(self, query_text: str) -> List[float]:
-        """Generuje embedding dla zapytania użytkownika"""
-        co = cohere.ClientV2()
-        query_embedding = co.embed(texts=[query_text], model="embed-v4.0", input_type="search_query",output_dimension=1536 ,embedding_types=["float"]).embeddings.float[0]
-        return query_embedding
+        """Generuje embedding dla zapytania użytkownika (lokalnie, CLIP)."""
+        emb = self.embedder.get_text_embedding(query_text)
+        if emb is None:
+            return []
+        return [float(x) for x in emb]
 
 
     def find_similar_embeddings(self, query_embedding: List[float], threshold: float = 0.7, limit: int = 5) -> List[Dict[str, Any]]:
@@ -123,15 +123,11 @@ class SemanticSearchEngine:
         logger.info(f"Wyszukuję obraz dla zapytania: '{query_text}'")
         
         try:
-            # Generuj embedding dla zapytania
-            co = cohere.ClientV2()
-            query_embedding = co.embed(
-                texts=[query_text], 
-                model="embed-v4.0", 
-                input_type="search_query",
-                output_dimension=1536,
-                embedding_types=["float"]
-            ).embeddings.float[0]
+            # Generuj embedding dla zapytania (lokalnie, CLIP)
+            query_embedding = self.generate_query_embedding(query_text)
+            if not query_embedding:
+                logger.info("Nie udało się policzyć embeddingu zapytania")
+                return None
             
             # Znajdź podobne embeddingi - preferuj obrazy
             wyniki = self.find_similar_embeddings(query_embedding, threshold, limit=10)
@@ -212,7 +208,7 @@ class IntegratedRagApplication(tk.Tk):
         self.create_widgets()
 
         # Konfiguracja bazy danych
-        self.cohere_api_key = ev.COHERE_API_KEY
+        self.cohere_api_key = None  # Cohere usunięte — kompatybilność sygnatur
         self.neo4j_uri = ev.NEO4J_URI
         self.neo4j_username = ev.NEO4J_USERNAME
         self.neo4j_password = ev.NEO4J_PASSWORD

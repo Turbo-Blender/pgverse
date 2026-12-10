@@ -1,3 +1,0 @@
-﻿# DataBaseApp
-
-::: DataBaseApp

@@ -1,2 +1,0 @@
-﻿# metrics
-::: schematics.metrics

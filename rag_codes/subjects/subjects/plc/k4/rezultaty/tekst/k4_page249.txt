@@ -1,3 +1,0 @@
-<image/tabele/k4_page249_table1.png>
-
-5.2 Typy danych i deklarowanie zmiennych 249

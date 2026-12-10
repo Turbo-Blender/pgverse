@@ -10,8 +10,8 @@ import numpy as np
 import sympy as sp
 from sympy.parsing.latex import parse_latex
 from sympy import sympify
-import cohere
 import json
+from .embeddings import CLIPEmbedder
 from typing import List, Dict, Optional, Tuple
 import logging
 import hashlib
@@ -118,39 +118,21 @@ class MathFormulaGNN(nn.Module):
         return graph_embedding
 
 class CohereMultilingualEmbedder:
-    """Wrapper dla Cohere Multilingual API v4 z obsługą błędów"""
-    
-    def __init__(self, api_key: str):
-        self.client = cohere.Client(api_key)
-        # AKTUALIZACJA: Cohere v4
-        self.model = "embed-multilingual-v4.0"  # Zmienione z v3.0 na v4.0
-        
+    """Nazwa zachowana dla kompatybilności — pod spodem lokalny CLIPEmbedder."""
+
+    def __init__(self, api_key: str | None = None):
+        self._api_key = api_key  # ignorowane
+        self.embedder = CLIPEmbedder.get_instance()
+        self.model = "openai/clip-vit-large-patch14"
+
     def get_text_embedding(self, text: str, input_type: str = "search_document") -> np.ndarray:
-        """Pobiera embedding tekstowy z Cohere v4"""
-        try:
-            if not text or not text.strip():
-                logger.warning("Pusty tekst, zwracam zerowy embedding")
-                return np.zeros(1024)  # v4 może mieć inny wymiar
-                
-            response = self.client.embed(
-                texts=[text.strip()],
-                model=self.model,
-                input_type=input_type,
-                embedding_types=["float"]
-            )
-            
-            if hasattr(response, 'embeddings') and response.embeddings:
-                embedding = np.array(response.embeddings[0])
-                # NOWE: Sprawdź wymiar embeddingu v4
-                logger.info(f"Cohere v4 embedding wymiar: {embedding.shape}")
-                return embedding
-            else:
-                logger.error("Nieprawidłowa odpowiedź z Cohere API v4")
-                return np.zeros(1024)
-                
-        except Exception as e:
-            logger.error(f"Błąd podczas pobierania embeddingu z Cohere v4: {e}")
-            return np.zeros(1024)
+        if not text or not text.strip():
+            logger.warning("Pusty tekst, zwracam zerowy embedding")
+            return np.zeros(768)
+        emb = self.embedder.get_text_embedding(text.strip())
+        if emb is None:
+            return np.zeros(768)
+        return np.asarray(emb)
 
 class JSONMathProcessor:
     """Przetwarza pliki JSON zawierające wzory matematyczne"""

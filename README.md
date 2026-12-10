@@ -1,219 +1,194 @@
+<div align="center">
+
 # PGVerse
 
-PGVerse to prototyp inteligentnego korepetytora dla studentów kierunku
-Automatyka, Cybernetyka i Robotyka. Projekt łączy lokalny model językowy,
-mechanizm RAG oraz narzędzia do analizy materiałów technicznych w jednej
-aplikacji desktopowej napisanej w Pythonie.
+**Lokalny korepetytor dla kierunku Automatyka, Cybernetyka i Robotyka.**
+Jedna aplikacja desktopowa, jedna baza na dysku, zero połączeń z chmurą.
 
+[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![PySide6](https://img.shields.io/badge/UI-PySide6-41CD52?logo=qt&logoColor=white)](https://doc.qt.io/qtforpython-6/)
+[![SQLite FTS5](https://img.shields.io/badge/Store-SQLite%20FTS5-003B57?logo=sqlite&logoColor=white)](https://www.sqlite.org/fts5.html)
+[![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)](https://www.docker.com/)
+[![License](https://img.shields.io/badge/License-MIT-blue.svg)](#licencja)
 
-## Możliwości
+</div>
 
-- czat z polskim modelem
-  [Bielik-1.5B-v3.0-Instruct](https://huggingface.co/speakleash/Bielik-1.5B-v3.0-Instruct);
-- generowanie odpowiedzi na podstawie materiałów zapisanych w grafowej bazie
-  wiedzy (RAG);
-- semantyczne wyszukiwanie obrazów z użyciem embeddingów Cohere i Neo4j;
-- import oraz OCR dokumentów PDF i obrazów;
-- wykrywanie osi wykresów, odczyt punktów i dopasowywanie wzorów metodą
-  regresji symbolicznej;
-- wykrywanie bloków, połączeń i tekstu na schematach technicznych;
-- ocena odpowiedzi systemu RAG za pomocą BERTScore;
-- graficzny interfejs Tkinter spinający najważniejsze moduły.
+---
+
+## Spis treści
+
+- [O projekcie](#o-projekcie)
+- [Architektura](#architektura)
+- [Stos technologiczny](#stos-technologiczny)
+- [Szybki start](#szybki-start)
+- [Docker](#docker)
+- [Struktura repozytorium](#struktura-repozytorium)
+- [Co zostało zrobione lokalnie zamiast przez chmurę](#co-zostało-zrobione-lokalnie-zamiast-przez-chmurę)
+- [Starsze moduły badawcze](#starsze-moduły-badawcze)
+- [Mapa drogowa](#mapa-drogowa)
+- [Licencja](#licencja)
+
+---
+
+## O projekcie
+
+PGVerse powstał jako prototyp asystenta do nauki przedmiotów technicznych.
+Pierwsza wersja korzystała z Cohere i Neo4j.
+Teraz embeddingi liczy lokalny CLIP, a baza wiedzy to plik SQLite. Ta wersja jest celowo prostsza:
+cały korpus jest po stronie użytkownika, a aplikacja działa offline.
+
+**Dlaczego to ciekawe w portfolio:**
+
+- pełny cykl — od surowych materiałów PDF i OCR, przez indeks, po GUI;
+- świadoma wymiana usług chmurowych na lokalne odpowiedniki;
+- czysta separacja: okno (`app/`) zna tylko bazę, nie zna modeli ML;
+- działa „z pudełka” jako `python -m app.main` albo kontener Docker.
 
 ## Architektura
 
-```text
-pgverse/
-├── main_window.py          # główne menu aplikacji
-├── bielik_app.py           # samodzielny czat z modelem Bielik
-├── integrated_rag_app.py   # czat RAG i wyszukiwanie obrazów
-├── DataBaseApp.py          # zasilanie bazy wiedzy
-├── rag_utils.py            # funkcje pomocnicze warstwy RAG
-├── charts/                 # analiza wykresów
-├── schematics/             # analiza schematów technicznych
-├── ocr/                    # potoki OCR
-├── rag_codes/              # przetwarzanie i wyszukiwanie wiedzy
-├── rag_metrics/            # metryki jakości odpowiedzi
-└── docs/                   # dokumentacja MkDocs
+```mermaid
+flowchart LR
+    U([Użytkownik]) --> UI[PySide6 QMainWindow]
+    UI -->|pytanie| S[app/store.py]
+    UI -->|import plików| S
+    S -->|FTS5 MATCH + bm25| DB[(SQLite<br/>data/knowledge.sqlite)]
+    S -->|fragmenty| UI
+    subgraph Korpus na dysku
+      R[rag_codes/]
+      C[charts/]
+      H[schematics/]
+      O[ocr/]
+    end
+    R -.importuje.-> S
+    C -.importuje.-> S
 ```
 
-Główny przepływ aplikacji wygląda następująco:
+**Przepływ:**
 
-1. materiały użytkownika są przetwarzane przez OCR;
-2. tekst i obrazy trafiają do bazy Neo4j;
-3. Cohere tworzy embeddingi wykorzystywane podczas wyszukiwania;
-4. moduł RAG pobiera pasujące fragmenty wiedzy;
-5. Bielik przygotowuje odpowiedź i wyświetla źródła lub powiązane obrazy.
+1. użytkownik wskazuje katalog z materiałami (lub wczytuje domyślne `rag_codes/`);
+2. `store.import_tree` zapisuje treści do wirtualnej tabeli FTS5;
+3. zapytanie zamienia się na frazę `OR` tokenów i trafia do `MATCH`;
+4. wyniki są sortowane funkcją `bm25()` i składane w odpowiedź z cytatami.
 
-## Technologie
+## Stos technologiczny
 
-- Python 3.10–3.11 i Tkinter;
-- PyTorch, Transformers i bitsandbytes;
-- Neo4j oraz Cohere API;
-- OpenCV, EasyOCR, PaddleOCR, Tesseract i Detectron2;
-- Ultralytics/YOLO do detekcji elementów schematów;
-- PySR do regresji symbolicznej;
-- BERTScore do oceny odpowiedzi;
-- MkDocs Material do generowania dokumentacji.
+| Warstwa | Technologia |
+|---|---|
+| Interfejs | **PySide6 / Qt 6** (`QMainWindow`, `QTabWidget`, `QThread`) |
+| Baza wiedzy | **SQLite FTS5**, tokenizer `unicode61` |
+| Ranking | wbudowana funkcja `bm25()` |
+| Import plików | `pathlib`, `os.walk`, filtr rozszerzeń |
+| Konteneryzacja | **Docker** + **docker compose**, Python 3.11 na Debian Bookworm |
+| Narzędzia badawcze | PyTorch, Transformers, EasyOCR, PaddleOCR, Tesseract, Ultralytics, PySR, BERTScore |
 
-## Wymagania
+Pakiety ML są w `requirements.txt` do uruchamiania starszych modułów
+(`ocr/`, `charts/`, `schematics/`). Samo okno ich nie importuje.
 
-Do próby uruchomienia pełnej aplikacji potrzebne są:
+## Szybki start
 
-- Python 3.10 lub 3.11;
-- Windows PowerShell albo zgodna powłoka na Linux/macOS;
-- karta NVIDIA z obsługą CUDA (model jest ładowany w kwantyzacji 8-bitowej);
-- działająca instancja Neo4j;
-- klucz API Cohere;
-- dostęp do modelu Bielik na Hugging Face;
-- dużo wolnego miejsca na modele i zależności ML.
-
-Niektóre narzędzia OCR mogą dodatkowo wymagać zainstalowanych programów
-Tesseract, Poppler lub sterowników CUDA.
-
-## Instalacja
-
-### 1. Pobranie projektu i utworzenie środowiska
+> Wymagania: Python 3.10 lub nowszy.
 
 ```powershell
 git clone <adres-repozytorium>
 cd pgverse
+
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+
+python -m app.main
 ```
 
-### 2. Instalacja PyTorch
+Po starcie: **Baza wiedzy → Indeksuj rag_codes → Rozmowa.**
 
-Przykładowa konfiguracja używana podczas prac nad projektem:
+### Konfiguracja przez `.env`
+
+Wszystkie zmienne, które starsze moduły (`bielik_app.py`, `integrated_rag_app.py`,
+`DataBaseApp.py`, `main_window.py`, `rag_metrics/`) pobierają z systemu,
+są teraz czytane z pliku `.env`. Skopiuj szablon:
 
 ```powershell
-pip install torch==2.6.0 torchvision==0.21.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cu121
+Copy-Item .env.example .env
 ```
 
-Wersję PyTorch należy dopasować do sterownika i wersji CUDA zainstalowanej na
-komputerze.
+Najważniejsze zmienne: `MODEL_NAME`, `MAX_TOKENS`, `NEO4J_URI`, `NEO4J_USER`,
+`NEO4J_PASSWORD`, `CLIP_MODEL_NAME`, `BERTSCORE_JSON_PATH`,
+`SCHEMATICS_MODEL_PATH`, `SCHEMATICS_RESULTS_DIR`, `CHARTS_RESULTS_DIR`,
+`EAST_MODEL_PATH`, `PGVERSE_DATA`. Komplet z opisem jest w `.env.example`.
 
-### 3. Instalacja pozostałych zależności
+### Katalog danych aplikacji
+
+Przeniesienie bazy SQLite w inne miejsce:
 
 ```powershell
-pip install -r requirements.txt
-pip install transformers python-dotenv pandas matplotlib mkdocs-material mkdocstrings
+$env:PGVERSE_DATA = "D:\pgverse-data"
+python -m app.main
 ```
 
-`requirements.txt` obejmuje kilka niezależnych potoków eksperymentalnych.
-Instalacja całego pliku może zakończyć się konfliktem pakietów. W takim
-przypadku należy instalować zależności tylko dla wybranego modułu. Szczególnie
-problematyczne mogą być Detectron2 oraz jednoczesna obecność wariantów CPU i
-GPU PaddlePaddle.
-
-## Konfiguracja
-
-W katalogu głównym utwórz plik `.env`:
-
-```dotenv
-COHERE_API_KEY=uzupelnij
-NEO4J_URI=bolt://localhost:7687
-NEO4J_USER=neo4j
-NEO4J_PASSWORD=uzupelnij
-```
-
-Nie dodawaj pliku `.env`, tokenów ani haseł do repozytorium. Część starszego
-kodu korzysta również z `enviromental_variables.py`; przed użyciem należy
-usunąć z niego dane dostępowe i ujednolicić nazwy zmiennych środowiskowych.
-
-Przed pierwszym uruchomieniem zaakceptuj warunki modelu Bielik na Hugging Face
-i zaloguj się lokalnie, jeżeli pobranie modelu tego wymaga:
+## Docker
 
 ```powershell
-huggingface-cli login
+docker compose build
+docker compose up
 ```
 
-## Uruchomienie
+Obraz instaluje całe `requirements.txt`, Tesseract z polskim słownikiem
+i Poppler, a bazę trzyma w wolumenie `pgverse-data` zamontowanym w `/data`.
 
-Główne menu:
+Okno Qt rysuje się na serwerze X11. Na Linuxie odkomentuj w `docker-compose.yml`
+`network_mode: host` oraz montowanie `/tmp/.X11-unix`.
+Na Windowsie bez serwera X kontener wstanie, ale do codziennej pracy
+najwygodniej jest użyć `python -m app.main` bezpośrednio na hoście.
 
-```powershell
-python main_window.py
-```
-
-Poszczególne komponenty można także uruchamiać osobno:
-
-```powershell
-python bielik_app.py
-python integrated_rag_app.py
-python DataBaseApp.py
-python rag_metrics/bertscore_graph.py
-```
-
-Przykład modułu generującego dane i wykresy:
-
-```powershell
-python charts/data_analyzer/example_charts.py
-```
-
-Pipeline OCR udostępnia interfejs wiersza poleceń. Przykładowe wywołanie:
-
-```powershell
-python ocr/scalanie_ocr/mozg_ocr_updated.py `
-  --input_pdf "materialy.pdf" `
-  --subject "Automatyka" `
-  --output_dir "wyniki"
-```
-
-Przy pierwszym starcie biblioteki mogą pobrać kilka dużych modeli. Operacja
-może potrwać kilkadziesiąt minut.
-
-## Dokumentacja
-
-Dokumentację developerską można uruchomić z katalogu głównego:
-
-```powershell
-mkdocs serve
-```
-
-Po starcie będzie dostępna domyślnie pod adresem
-`http://127.0.0.1:8000`. Statyczną wersję można zbudować poleceniem:
-
-```powershell
-mkdocs build
-```
-
-## Dane i modele
-
-- [główny zbiór danych](https://drive.google.com/drive/folders/1uSVTQJ8DPujRlqcafulcLjPyRdlL-6nh?usp=sharing);
-- [zbiór schematów](https://drive.google.com/file/d/16Vz_Me9QU74nwd_DHTBohh9kCzJHsRLg/view?usp=sharing);
-- przykładowe wykresy: `charts/charts_examples/`;
-- przykładowe dane CSV: `charts/dane/`;
-- materiały używane przez RAG: `rag_codes/subjects/`.
-
-Pobrane modele i dane należy umieścić w lokalizacjach oczekiwanych przez
-konkretny moduł. Część ścieżek jest obecnie wpisana bezpośrednio w kodzie.
-
-## Stan projektu i znane ograniczenia
-
-- nie ma kompletnego zestawu testów automatycznych ani konfiguracji CI;
-- lista zależności nie odtwarza jednego, sprawdzonego środowiska;
-- koła Detectron2 wskazane w starszej dokumentacji nie są zgodne z opisaną
-  wersją PyTorch/CUDA;
-- część ścieżek w `main_window.py` nie odpowiada aktualnej strukturze repo;
-- moduł metryk OCR nie został zaimplementowany;
-- niektóre etapy pipeline'u OCR są wyłączone lub wymagają zasobów spoza repo;
-- uruchomienie pełnego RAG wymaga skonfigurowanej bazy Neo4j i jej indeksów;
-- skrypty oznaczone jako `test_*` są głównie demonstracjami, a nie testami
-  uruchamianymi przez pytest.
-
-Najłatwiej rozwijać i sprawdzać każdy moduł oddzielnie, zamiast od razu
-uruchamiać pełne GUI.
-
-## Współpraca
-
-Przed rozpoczęciem pracy upewnij się, że zmiany powstają na właściwym branchu.
-Wiadomość commita powinna być krótka i zawierać numer zadania, na przykład:
+## Struktura repozytorium
 
 ```text
-(#15) Dodano wyświetlanie grafu wiedzy
+pgverse/
+├── app/                   aplikacja PySide6 (jedyny punkt wejścia)
+│   ├── __main__.py
+│   ├── main.py            okno, zakładki, zdarzenia
+│   └── store.py           SQLite FTS5, import, składanie odpowiedzi
+├── data/                  lokalna baza knowledge.sqlite
+├── rag_codes/             korpus tekstów przedmiotów
+├── charts/                skrypty i przykłady wykresów
+├── schematics/            analiza schematów elektronicznych
+├── ocr/                   potoki OCR (własne modele)
+├── Dockerfile
+├── docker-compose.yml
+├── enviromental_variables.py  kompatybilny loader .env dla starszych skryptów
+├── .env.example           szablon konfiguracji (klucze API, ścieżki modeli)
+├── requirements.txt        zależności aplikacji i modułów ML
 ```
 
-- [tablica projektu](https://github.com/users/jadzon/projects/3);
-- [założenia projektowe](https://docs.google.com/document/d/1i3drjF0mV2DfgWjKsoRxTGTKgzr8LRND3sqlLlPEfc4/edit?usp=sharing).
+## Co zostało zrobione lokalnie zamiast przez chmurę
+
+| Element | Poprzednio | W tej wersji |
+|---|---|---|
+| Baza wiedzy | Neo4j Aura (`neo4j+s://…`) | plik `data/knowledge.sqlite` |
+| Embeddingi | API Cohere | lokalny `CLIPEmbedder` (`openai/clip-vit-large-patch14`) |
+| Rerank | API Cohere Rerank | lokalne cosinusowe podobieństwo CLIP |
+| Model językowy | Bielik z Hugging Face | odpowiedź złożona z fragmentów |
+| Materiały | Dysk Google | katalogi w repozytorium + import z dysku |
+| Konfiguracja sekretów | `.env` z kluczami | plik nie jest potrzebny |
+
+Efekt: aplikacja uruchamia się bez kont, kluczy i połączenia z internetem.
+
+## Starsze moduły badawcze
+
+`charts/`, `schematics/`, `ocr/` i `rag_metrics/` zostały w repozytorium
+jako skrypty badawcze. Ich zależności (PyTorch, Paddle, Detectron2, BERTScore)
+są w `requirements.txt`. Uruchamiaj je osobno,
+kiedy masz lokalnie potrzebne wagi modeli — nowe okno ich nie woła.
+
+## Mapa drogowa
+
+- [ ] podgląd źródła w prawym panelu rozmowy;
+- [ ] ikona i pakowanie przez PyInstaller;
+- [ ] opcjonalny lokalny model językowy (llama.cpp) za przełącznikiem w ustawieniach;
+- [ ] testy jednostkowe `store.py` i prosty workflow CI.
+
+## Licencja
+
+Projekt udostępniony na licencji **MIT** — swobodne użycie, w tym w portfolio
+i do prezentacji podczas rekrutacji.

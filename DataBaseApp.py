@@ -11,7 +11,7 @@ RELATION_SIMILARITY_THRESHOLD = 0.985
 MAX_TOKENS = 150
 
 from rag_codes.rag_functions.metadata_context import ImageTextProcessor
-from rag_codes.rag_functions.embeddings import CLIPEmbedder, CohereEmbedder
+from rag_codes.rag_functions.embeddings import CLIPEmbedder
 from rag_codes.rag_functions.graph import (
     GraphBuilder, Neo4jConnector
 )
@@ -1512,15 +1512,16 @@ class SubjectSelectorApp:
         
         # Pola połączenia
         tk.Label(connection_frame, text="URI:").grid(row=0, column=0, sticky="w", padx=5, pady=5)
-        uri_var = tk.StringVar(value="neo4j+s://335a260d.databases.neo4j.io")
+        import enviromental_variables as _ev
+        uri_var = tk.StringVar(value=_ev.NEO4J_URI)
         tk.Entry(connection_frame, textvariable=uri_var, width=30).grid(row=0, column=1, padx=5, pady=5)
         
         tk.Label(connection_frame, text="User:").grid(row=0, column=2, sticky="w", padx=5, pady=5)
-        user_var = tk.StringVar(value="neo4j")
+        user_var = tk.StringVar(value=_ev.NEO4J_USER)
         tk.Entry(connection_frame, textvariable=user_var, width=15).grid(row=0, column=3, padx=5, pady=5)
         
         tk.Label(connection_frame, text="Password:").grid(row=1, column=0, sticky="w", padx=5, pady=5)
-        password_var = tk.StringVar(value="4RMc8un8Yjzx9oy3_l2fDw5pNbuKuNdGjLHFI4a_EEU")
+        password_var = tk.StringVar(value=_ev.NEO4J_PASSWORD)
         tk.Entry(connection_frame, textvariable=password_var, show="*", width=15).grid(row=1, column=1, padx=5, pady=5)
         
         # Status połączenia
@@ -3487,7 +3488,7 @@ class SubjectSelectorApp:
             log_function("🔄 Inicjalizacja komponentów...")
             
             # Użyj singletona embeddera
-            embedder = CohereEmbedder.get_instance()
+            embedder = CLIPEmbedder.get_instance()
             log_function("✅ Embedder (singleton) gotowy do użycia")
             
             cuda_available = torch.cuda.is_available()
